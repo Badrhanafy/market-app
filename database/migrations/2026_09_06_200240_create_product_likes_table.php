@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        /* comment for push */
         Schema::create('product_likes', function (Blueprint $table) {
             $table->id();
 
