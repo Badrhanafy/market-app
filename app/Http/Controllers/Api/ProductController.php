@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-
+use App\Notifications\ProductLikedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Product;
@@ -369,44 +369,95 @@ public function show(Request $request, Product $product)
     |--------------------------------------------------------------------------
     */
 
-    public function toggleLike(Request $request, Product $product)
-    {
-        $userId = $request->user()->id;
 
-        // Wrap in a transaction so the count stays consistent
-        $result = DB::transaction(function () use ($product, $userId) {
-            $existing = ProductLike::where('user_id', $userId)
-                ->where('product_id', $product->id)
-                ->first();
+public function toggleLike(Request $request, Product $product)
+{
+    $user = $request->user();
 
-            if ($existing) {
-                $existing->delete();
-                $liked = false;
-            } else {
-                ProductLike::create([
-                    'user_id'    => $userId,
-                    'product_id' => $product->id,
-                ]);
-                $liked = true;
-            }
+    \Log::info('TOGGLE LIKE HIT', [
+        'user' => $user?->id,
+        'product' => $product->id,
+        'owner' => $product->user_id,
+    ]);
 
-            // Fresh count straight from the DB (avoids stale in-memory state)
-            $count = ProductLike::where('product_id', $product->id)->count();
+    $result = DB::transaction(function () use ($product, $user) {
 
-            // Keep the denormalized counter in sync (only if you have the column)
-            // $product->update(['likes_count' => $count]);
+        $existing = ProductLike::where('user_id', $user->id)
+            ->where('product_id', $product->id)
+            ->first();
 
-            return ['liked' => $liked, 'likes_count' => $count];
-        });
+        if ($existing) {
+            // Unlike
+            $existing->delete();
 
-        return response()->json([
-            'status'      => true,
-            'success'     => true,
-            'liked'       => $result['liked'],
-            'likes_count' => $result['likes_count'],
-            'message'     => $result['liked'] ? 'Product liked' : 'Product unliked',
+            return [
+                'liked' => false,
+                'likes_count' => ProductLike::where(
+                    'product_id',
+                    $product->id
+                )->count(),
+            ];
+        }
+
+      
+        ProductLike::create([
+            'user_id' => $user->id,
+            'product_id' => $product->id,
         ]);
+
+        $count = ProductLike::where(
+            'product_id',
+            $product->id
+        )->count();
+
+        return [
+            'liked' => true,
+            'likes_count' => $count,
+        ];
+    });
+
+  
+    if ($result['liked']) {
+
+        $owner = $product->user;
+
+        \Log::info('LIKE OWNER CHECK', [
+            'owner_id' => $owner?->id,
+            'liker_id' => $user->id,
+        ]);
+
+       
+        if ($owner && $owner->id !== $user->id) {
+
+            \Log::info('SENDING PRODUCT LIKE NOTIFICATION', [
+                'owner_id' => $owner->id,
+                'liker_id' => $user->id,
+                'product_id' => $product->id,
+            ]);
+
+            $owner->notify(
+                new ProductLikedNotification(
+                    $user,
+                    $product
+                )
+            );
+
+            \Log::info('PRODUCT LIKE NOTIFICATION DISPATCHED');
+        }
     }
+
+    return response()->json([
+        'status' => true,
+        'success' => true,
+        'liked' => $result['liked'],
+        'likes_count' => $result['likes_count'],
+        'message' => $result['liked']
+            ? 'Product liked'
+            : 'Product unliked',
+    ]);
+}
+
+
     public function likedProducts(Request $request)
 {
     $userId = $request->user()->id;

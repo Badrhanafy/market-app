@@ -4,51 +4,72 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductLike;
+use App\Notifications\ProductLikedNotification;
 use Illuminate\Http\Request;
 
 class ProductLikeController extends Controller
 {
-    public function toggle(Request $request, Product $product)
-    {
-        $user = $request->user();
+   public function toggleLike(Request $request, Product $product)
+{
+    $user = $request->user();
 
-        if (!$user) {
-            return response()->json([
-                'message' => 'Unauthenticated.'
-            ], 401);
-        }
+    $result = DB::transaction(function () use ($product, $user) {
 
-        $like = ProductLike::where('user_id', $user->id)
+        $existing = ProductLike::where('user_id', $user->id)
             ->where('product_id', $product->id)
             ->first();
 
-        if ($like) {
-            // Unlike
-            $like->delete();
+        if ($existing) {
+            $existing->delete();
 
-            return response()->json([
+            return [
                 'liked' => false,
                 'likes_count' => ProductLike::where(
                     'product_id',
                     $product->id
                 )->count(),
-                'message' => 'Product unliked successfully',
-            ]);
+            ];
         }
 
-        // Like
         ProductLike::create([
             'user_id' => $user->id,
             'product_id' => $product->id,
         ]);
 
-        return response()->json([
+        return [
             'liked' => true,
             'likes_count' => ProductLike::where(
                 'product_id',
                 $product->id
             )->count(),
-            'message' => 'Product liked successfully',
-        ]);
+        ];
+    });
+
+    // ONLY when liked
+    if ($result['liked']) {
+
+        $owner = $product->user;
+
+        if ($owner && $owner->id !== $user->id) {
+
+            $owner->notify(
+                new ProductLikedNotification(
+                    $user,
+                    $product
+                )
+            );
+        }
     }
+
+    return response()->json([
+        'status' => true,
+        'success' => true,
+        'liked' => $result['liked'],
+        'likes_count' => $result['likes_count'],
+        'message' => $result['liked']
+            ? 'Product liked'
+            : 'Product unliked',
+    ]);
 }
+}
+

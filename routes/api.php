@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductMediaController;
 use App\Http\Controllers\ProductLikeController;
+use App\Http\Controllers\NotificationController;
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
@@ -22,15 +23,25 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
-});
+    // Notifications
+    Route::get('/notifications', [NotificationController::class, 'index']);
 
-/////////////////////// Categories routes 
+    Route::post(
+        '/notifications/{id}/read',
+        [NotificationController::class, 'markAsRead']
+    );
 
-Route::get('/categories', [CategoryController::class, 'index']);
-Route::get('/categories/{category}', [CategoryController::class, 'show']);
-Route::get("/category/{categoryName}/products", [CategoryController::class,'ProductsBycategory']);
+    Route::post(
+        '/notifications/read-all',
+        [NotificationController::class, 'markAllAsRead']
+    );
 
-Route::middleware('auth:sanctum')->group(function () {
+    Route::delete(
+        '/notifications/{id}',
+        [NotificationController::class, 'destroy']
+    );
+
+    ///////////// categories
 
     Route::post('/categories', [CategoryController::class, 'store']);
 
@@ -38,14 +49,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
 
-});
-/////////////////////// Products routes
-
-Route::get('/products', [ProductController::class, 'index']);
-
-
-
-Route::middleware('auth:sanctum')->group(function () {
+    //// products
 
     Route::post('/products', [ProductController::class, 'store']);
 
@@ -54,13 +58,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/products/{product}', [ProductController::class, 'destroy']);
     Route::get('/my-liked-products', [ProductController::class, 'likedProducts']);
 
-});
 
-//////////////////////// Product Media routes
+    ////// products media routes 
 
-Route::middleware('auth:sanctum')->group(function () {
-
-    Route::post(
+        Route::post(
         '/products/{product}/media',
         [ProductMediaController::class, 'store']
     );
@@ -74,8 +75,35 @@ Route::middleware('auth:sanctum')->group(function () {
         '/products/{product}/media/reorder',
         [ProductMediaController::class, 'reorder']
     );
+    /////// users products 
+
+     Route::get('/my-products', [
+        ProductController::class,
+        'myProducts'
+    ]);
+
+    //////////////// Products reaction routes
+
+     Route::post('/products/{product}/like', [ProductController::class, 'toggleLike']);
 
 });
+
+/////////////////////// Categories routes 
+
+Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories/{category}', [CategoryController::class, 'show']);
+Route::get("/category/{categoryName}/products", [CategoryController::class,'ProductsBycategory']);
+
+
+/////////////////////// Products routes
+
+Route::get('/products', [ProductController::class, 'index']);
+
+
+
+
+
+
 
 Route::get("/",function(){
     return response()->json([
@@ -85,17 +113,11 @@ Route::get("/",function(){
 });
 
 
-Route::middleware('auth:sanctum')->group(function () {
 
-    Route::get('/my-products', [
-        ProductController::class,
-        'myProducts'
-    ]);
-
-});
 Route::put("/UpdateProfile",[AuthController::class,'Update'])->middleware('auth:sanctum');   
 Route::get("/categories/{category}" , [CategoryController::class,'ProductsBycategory']);
-//////////////// Products reaction routes
-Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/products/{product}/like', [ProductController::class, 'toggleLike']);
-});
+
+
+
+
+
