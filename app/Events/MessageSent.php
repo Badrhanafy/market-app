@@ -15,12 +15,11 @@ class MessageSent implements ShouldBroadcast
     public function __construct(
         public Message $message
     ) {
-        //
+        $this->message->loadMissing(
+            'sender:id,name,avatar'
+        );
     }
 
-    /**
-     * Channel where the message will be broadcast.
-     */
     public function broadcastOn(): array
     {
         return [
@@ -30,38 +29,44 @@ class MessageSent implements ShouldBroadcast
         ];
     }
 
-    /**
-     * Event name received by the frontend.
-     */
     public function broadcastAs(): string
     {
         return 'message.sent';
     }
 
-    /**
-     * Data sent to the frontend.
-     */
     public function broadcastWith(): array
     {
         return [
-            'id' => $this->message->id,
+            'message' => [
+                'id' => $this->message->id,
 
-            'conversation_id' => $this->message->conversation_id,
+                'conversation_id' =>
+                    $this->message->conversation_id,
 
-            'sender_id' => $this->message->sender_id,
+                'sender_id' =>
+                    $this->message->sender_id,
 
-            'message' => $this->message->message,
+                // IMPORTANT: DB column = message
+                'message' =>
+                    $this->message->message,
 
-            'read_at' => $this->message->read_at,
+                'read_at' =>
+                    $this->message->read_at,
 
-            'created_at' => $this->message->created_at?->toISOString(),
+                'created_at' =>
+                    $this->message->created_at,
 
-            'sender' => $this->message->sender
-                ? [
-                    'id' => $this->message->sender->id,
-                    'name' => $this->message->sender->name,
-                ]
-                : null,
+                'sender' => [
+                    'id' =>
+                        $this->message->sender->id,
+
+                    'name' =>
+                        $this->message->sender->name,
+
+                    'avatar' =>
+                        $this->message->sender->avatar,
+                ],
+            ],
         ];
     }
 }

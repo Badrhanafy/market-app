@@ -41,6 +41,8 @@ return new class extends Migration
             $table->unsignedInteger('likes_count')->default(0);
 
             $table->decimal('rating_avg', 2, 1)->default(0);
+            
+          
 
             $table->unsignedInteger('rating_count')->default(0);
 

@@ -16,7 +16,9 @@ namespace App\Models;
            'status',
             'views_count',
              'likes_count',
-              'rating_avg',];
+              'rating_avg',
+               'latitude',
+    'longitude',];
                public function user() {
                  return $this->belongsTo(User::class);
                   }
@@ -35,4 +37,8 @@ public function isLikedBy($userId)
     if (!$userId) return false;
     return $this->likes()->where('user_id', $userId)->exists();
 }
+protected $casts = [
+    'latitude' => 'float',
+    'longitude' => 'float',
+];
      }

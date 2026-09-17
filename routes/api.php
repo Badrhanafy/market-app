@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductMediaController;
 use App\Http\Controllers\ProductLikeController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Api\Conversation\ConversationController;
+use App\Http\Controllers\MessageController;
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
@@ -52,7 +54,10 @@ Route::middleware('auth:sanctum')->group(function () {
     //// products
 
     Route::post('/products', [ProductController::class, 'store']);
-
+Route::get('/products/nearby', [
+    ProductController::class,
+    'nearby'
+]);
     Route::put('/products/{product}', [ProductController::class, 'update']);
      Route::get('/products/{product}', [ProductController::class, 'show']);
     Route::delete('/products/{product}', [ProductController::class, 'destroy']);
@@ -85,6 +90,28 @@ Route::middleware('auth:sanctum')->group(function () {
     //////////////// Products reaction routes
 
      Route::post('/products/{product}/like', [ProductController::class, 'toggleLike']);
+     
+
+     //////////////// chat consept endpoints
+     
+
+    Route::apiResource('conversations', ConversationController::class)
+        ->only([
+            'index',
+            'store',
+            'show',
+        ]);
+
+    Route::get(
+        'conversations/{conversation}/messages',
+        [MessageController::class, 'index']
+    );
+
+    Route::post(
+        'conversations/{conversation}/messages',
+        [MessageController::class, 'store']
+    );
+
 
 });
 

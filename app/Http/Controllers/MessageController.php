@@ -24,8 +24,8 @@ class MessageController extends Controller
         */
 
         if (
-            $conversation->buyer_id !== 1 &&
-            $conversation->seller_id !== 1
+            $conversation->buyer_id !== $user->id &&
+            $conversation->seller_id !== $user->id
         ) {
             return response()->json([
                 'status' => false,
@@ -35,7 +35,7 @@ class MessageController extends Controller
 
         $messages = $conversation
             ->messages()
-            ->with('sender:id,name')
+            ->with('sender:id,name,avatar')
             ->oldest()
             ->get();
 
@@ -57,19 +57,35 @@ class MessageController extends Controller
 
         /*
         |--------------------------------------------------------------------------
+        | DEBUG
+        |--------------------------------------------------------------------------
+        */
+
+        \Log::info('CHAT SEND AUTH USER', [
+            'user_id' => $user?->id,
+            'user_name' => $user?->name,
+            'conversation_id' => $conversation->id,
+            'buyer_id' => $conversation->buyer_id,
+            'seller_id' => $conversation->seller_id,
+        ]);
+
+
+        /*
+        |--------------------------------------------------------------------------
         | Security
         |--------------------------------------------------------------------------
         */
 
         if (
-            $conversation->buyer_id !== 1 &&
-            $conversation->seller_id !== 1
+            $conversation->buyer_id !== $user->id &&
+            $conversation->seller_id !== $user->id
         ) {
             return response()->json([
                 'status' => false,
                 'message' => 'Unauthorized.',
             ], 403);
         }
+
 
         /*
         |--------------------------------------------------------------------------
@@ -85,6 +101,7 @@ class MessageController extends Controller
             ],
         ]);
 
+
         /*
         |--------------------------------------------------------------------------
         | Create message
@@ -92,11 +109,21 @@ class MessageController extends Controller
         */
 
         $message = $conversation->messages()->create([
-            'sender_id' => 1,
-            'message' => $validated['message'],
+            'sender_id' => $user->id,
+            'message' => trim($validated['message']),
         ]);
 
-        $message->load('sender:id,name');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Load sender
+        |--------------------------------------------------------------------------
+        */
+
+        $message->load(
+            'sender:id,name,avatar'
+        );
+
 
         /*
         |--------------------------------------------------------------------------
@@ -106,13 +133,23 @@ class MessageController extends Controller
 
         $conversation->touch();
 
+
         /*
         |--------------------------------------------------------------------------
         | Broadcast
         |--------------------------------------------------------------------------
         */
 
-        broadcast(new MessageSent($message))->toOthers();
+        broadcast(
+            new MessageSent($message)
+        )->toOthers();
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Response
+        |--------------------------------------------------------------------------
+        */
 
         return response()->json([
             'status' => true,

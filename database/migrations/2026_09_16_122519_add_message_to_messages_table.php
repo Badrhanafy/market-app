@@ -6,22 +6,17 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::create('conversations', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
+        Schema::table('messages', function (Blueprint $table) {
+            $table->text('message')->after('sender_id');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('conversations');
+        Schema::table('messages', function (Blueprint $table) {
+            $table->dropColumn('message');
+        });
     }
 };

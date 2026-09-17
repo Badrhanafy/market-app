@@ -114,6 +114,17 @@ public function show(Request $request, Product $product)
                     'Poor'
                 ])
             ],
+            'latitude' => [
+    'nullable',
+    'numeric',
+    'between:-90,90',
+],
+
+'longitude' => [
+    'nullable',
+    'numeric',
+    'between:-180,180',
+],
 
             'city' => 'required|string|max:100',
 
@@ -131,6 +142,8 @@ public function show(Request $request, Product $product)
             'price'       => $request->price,
             'condition'   => $request->condition,
             'city'        => $request->city,
+            'latitude'  => $request->latitude,
+            'longitude' => $request->longitude,
             'status'      => 'available',
         ]);
 
@@ -192,6 +205,19 @@ public function show(Request $request, Product $product)
                 'nullable',
                 'string',
             ],
+            'latitude' => [
+    'sometimes',
+    'nullable',
+    'numeric',
+    'between:-90,90',
+],
+
+'longitude' => [
+    'sometimes',
+    'nullable',
+    'numeric',
+    'between:-180,180',
+],
 
             'price' => [
                 'sometimes',
@@ -483,6 +509,72 @@ public function toggleLike(Request $request, Product $product)
 
     return response()->json([
         'status' => true,
+        'products' => $products,
+    ]);
+}
+
+//////////////////  nearby  endpoint 
+
+public function nearby(Request $request)
+{
+    $validated = $request->validate([
+        'latitude' => [
+            'required',
+            'numeric',
+            'between:-90,90',
+        ],
+        'longitude' => [
+            'required',
+            'numeric',
+            'between:-180,180',
+        ],
+        'radius' => [
+            'nullable',
+            'numeric',
+            'min:1',
+            'max:100',
+        ],
+    ]);
+
+    $latitude = (float) $validated['latitude'];
+    $longitude = (float) $validated['longitude'];
+    $radius = (float) ($validated['radius'] ?? 20);
+
+  $products = Product::query()
+    ->select('products.*')
+    ->selectRaw(
+        '(6371 * acos(
+            LEAST(1, GREATEST(-1,
+                cos(radians(?))
+                * cos(radians(latitude))
+                * cos(radians(longitude) - radians(?))
+                + sin(radians(?))
+                * sin(radians(latitude))
+            ))
+        )) AS distance',
+        [
+            $latitude,
+            $longitude,
+            $latitude,
+        ]
+    )
+    ->whereNotNull('latitude')
+    ->whereNotNull('longitude')
+    ->where('status', 'available')
+    ->with([
+        'user:id,name,avatar,city',
+        'category:id,name,icon',
+        'media' => function ($query) {
+            $query->orderBy('order');
+        },
+    ])
+    ->having('distance', '<=', $radius)
+    ->orderBy('distance')
+    ->paginate(20);
+
+    return response()->json([
+        'status' => true,
+        'radius' => $radius,
         'products' => $products,
     ]);
 }
