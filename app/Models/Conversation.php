@@ -13,7 +13,6 @@ class Conversation extends Model
     protected $fillable = [
         'buyer_id',
         'seller_id',
-        'product_id',
         'last_message_at',
     ];
 
@@ -29,11 +28,6 @@ class Conversation extends Model
     public function seller(): BelongsTo
     {
         return $this->belongsTo(User::class, 'seller_id');
-    }
-
-    public function product(): BelongsTo
-    {
-        return $this->belongsTo(Product::class);
     }
 
     public function messages(): HasMany

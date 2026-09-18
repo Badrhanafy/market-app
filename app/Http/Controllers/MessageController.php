@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Events\MessageSent;
 use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\Product;
 use Illuminate\Http\Request;
 
 class MessageController extends Controller
@@ -24,8 +26,8 @@ class MessageController extends Controller
         */
 
         if (
-            $conversation->buyer_id !== $user->id &&
-            $conversation->seller_id !== $user->id
+            (int) $conversation->buyer_id !== (int) $user->id &&
+            (int) $conversation->seller_id !== (int) $user->id
         ) {
             return response()->json([
                 'status' => false,
@@ -33,9 +35,19 @@ class MessageController extends Controller
             ], 403);
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | Messages
+        |--------------------------------------------------------------------------
+        */
+
         $messages = $conversation
             ->messages()
-            ->with('sender:id,name,avatar')
+            ->with([
+                'sender:id,name,avatar',
+                'product:id,name,price',
+                'product.media',
+            ])
             ->oldest()
             ->get();
 
@@ -69,7 +81,6 @@ class MessageController extends Controller
             'seller_id' => $conversation->seller_id,
         ]);
 
-
         /*
         |--------------------------------------------------------------------------
         | Security
@@ -77,15 +88,14 @@ class MessageController extends Controller
         */
 
         if (
-            $conversation->buyer_id !== $user->id &&
-            $conversation->seller_id !== $user->id
+            (int) $conversation->buyer_id !== (int) $user->id &&
+            (int) $conversation->seller_id !== (int) $user->id
         ) {
             return response()->json([
                 'status' => false,
                 'message' => 'Unauthorized.',
             ], 403);
         }
-
 
         /*
         |--------------------------------------------------------------------------
@@ -99,8 +109,26 @@ class MessageController extends Controller
                 'string',
                 'max:5000',
             ],
+
+            'product_id' => [
+                'nullable',
+                'integer',
+                'exists:products,id',
+            ],
         ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | Product
+        |--------------------------------------------------------------------------
+        */
+
+        $productId = $validated['product_id'] ?? null;
+
+        \Log::info('CHAT MESSAGE PRODUCT', [
+            'request_product_id' => $request->input('product_id'),
+            'validated_product_id' => $productId,
+        ]);
 
         /*
         |--------------------------------------------------------------------------
@@ -111,19 +139,27 @@ class MessageController extends Controller
         $message = $conversation->messages()->create([
             'sender_id' => $user->id,
             'message' => trim($validated['message']),
+            'product_id' => $productId,
+            'read_at' => null,
         ]);
-
 
         /*
         |--------------------------------------------------------------------------
-        | Load sender
+        | Load complete message
         |--------------------------------------------------------------------------
         */
 
-        $message->load(
-            'sender:id,name,avatar'
-        );
+        $message->load([
+            'sender:id,name,avatar',
+            'product:id,name,price',
+            'product.media',
+        ]);
 
+        \Log::info('CHAT MESSAGE CREATED', [
+            'message_id' => $message->id,
+            'product_id' => $message->product_id,
+            'product' => $message->product?->id,
+        ]);
 
         /*
         |--------------------------------------------------------------------------
@@ -132,7 +168,6 @@ class MessageController extends Controller
         */
 
         $conversation->touch();
-
 
         /*
         |--------------------------------------------------------------------------
@@ -143,7 +178,6 @@ class MessageController extends Controller
         broadcast(
             new MessageSent($message)
         )->toOthers();
-
 
         /*
         |--------------------------------------------------------------------------

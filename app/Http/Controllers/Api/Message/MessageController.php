@@ -6,12 +6,13 @@ use App\Events\MessageSent;
 use App\Http\Controllers\Controller;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Product;
 use Illuminate\Http\Request;
 
 class MessageController extends Controller
 {
     /**
-     * Get conversation messages
+     * Get conversation messages.
      */
     public function index(
         Request $request,
@@ -19,18 +20,18 @@ class MessageController extends Controller
     ) {
         $user = $request->user();
 
-        if (
-            $conversation->buyer_id !== $user->id &&
-            $conversation->seller_id !== $user->id
-        ) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Unauthorized.',
-            ], 403);
-        }
+        $this->authorizeConversation(
+            $conversation,
+            $user->id
+        );
 
-        $messages = $conversation->messages()
-            ->with('sender:id,name,avatar')
+        $messages = $conversation
+            ->messages()
+            ->with([
+                'sender:id,name,avatar',
+                'product:id,name,price',
+                'product.media',
+            ])
             ->orderBy('created_at')
             ->get();
 
@@ -41,49 +42,85 @@ class MessageController extends Controller
     }
 
     /**
-     * Send message
+     * Send message.
      */
-    public function store(
-        Request $request,
-        Conversation $conversation
-    ) {
-        $user = $request->user();
+public function store(
+    Request $request,
+    Conversation $conversation
+) {
+    $user = $request->user();
 
+    $this->authorizeConversation(
+        $conversation,
+        $user->id
+    );
+
+    $validated = $request->validate([
+        'message' => [
+            'required',
+            'string',
+            'max:5000',
+        ],
+
+        'product_id' => [
+            'nullable',
+            'integer',
+            'exists:products,id',
+        ],
+    ]);
+
+    $productId = $validated['product_id'] ?? null;
+\Log::info('CHAT MESSAGE DEBUG', [
+    'request_product_id' => $request->input('product_id'),
+    'validated_product_id' => $validated['product_id'] ?? null,
+    'product_id' => $productId,
+]);
+    $message = Message::create([
+        'conversation_id' => $conversation->id,
+        'sender_id' => $user->id,
+        'message' => $validated['message'],
+        'product_id' => $productId,
+        'read_at' => null,
+    ]);
+
+    $conversation->update([
+        'last_message_at' => now(),
+    ]);
+
+    $message->load([
+        'sender:id,name,avatar',
+        'product:id,name,price',
+        'product.media',
+    ]);
+
+    broadcast(
+        new MessageSent($message)
+    )->toOthers();
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Message sent successfully.',
+        'data' => $message,
+    ], 201);
+}
+
+    /**
+     * Authorization helper.
+     */
+    private function authorizeConversation(
+        Conversation $conversation,
+        int $userId
+    ): void {
         if (
-            $conversation->buyer_id !== $user->id &&
-            $conversation->seller_id !== $user->id
+            (int) $conversation->buyer_id !== $userId &&
+            (int) $conversation->seller_id !== $userId
         ) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Unauthorized.',
-            ], 403);
+            abort(
+                response()->json([
+                    'status' => false,
+                    'message' => 'Unauthorized.',
+                ], 403)
+            );
         }
-
-        $validated = $request->validate([
-            'body' => [
-                'required',
-                'string',
-                'max:5000',
-            ],
-        ]);
-
-        $message = $conversation->messages()->create([
-            'sender_id' => $user->id,
-            'body' => trim($validated['body']),
-        ]);
-
-        $message->load('sender:id,name,avatar');
-
-        $conversation->update([
-            'last_message_at' => $message->created_at,
-        ]);
-
-        broadcast(new MessageSent($message))->toOthers();
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Message sent.',
-            'data' => $message,
-        ], 201);
     }
 }

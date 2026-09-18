@@ -10,9 +10,7 @@ use App\Http\Controllers\ProductLikeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Api\Conversation\ConversationController;
 use App\Http\Controllers\MessageController;
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+
 
 /////////////////// Auth routes 
 Route::post('/register', [AuthController::class, 'register']);

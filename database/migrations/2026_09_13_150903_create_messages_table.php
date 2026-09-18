@@ -12,14 +12,19 @@ return new class extends Migration
             $table->id();
 
             $table->foreignId('conversation_id')
-                ->constrained()
+                ->constrained('conversations')
                 ->cascadeOnDelete();
 
             $table->foreignId('sender_id')
                 ->constrained('users')
                 ->cascadeOnDelete();
 
-            $table->text('body');
+            $table->foreignId('product_id')
+                ->nullable()
+                ->constrained('products')
+                ->nullOnDelete();
+
+            $table->text('message');
 
             $table->timestamp('read_at')->nullable();
 
@@ -28,6 +33,10 @@ return new class extends Migration
             $table->index([
                 'conversation_id',
                 'created_at',
+            ]);
+
+            $table->index([
+                'product_id',
             ]);
         });
     }

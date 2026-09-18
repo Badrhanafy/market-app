@@ -19,21 +19,11 @@ return new class extends Migration
                 ->constrained('users')
                 ->cascadeOnDelete();
 
-            $table->foreignId('product_id')
-                ->nullable()
-                ->constrained('products')
-                ->nullOnDelete();
-
-            $table->timestamp('last_message_at')
-                ->nullable();
+            $table->timestamp('last_message_at')->nullable();
 
             $table->timestamps();
 
-            $table->unique([
-                'buyer_id',
-                'seller_id',
-                'product_id'
-            ]);
+            $table->unique(['buyer_id', 'seller_id']);
         });
     }
 

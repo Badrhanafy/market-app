@@ -4,20 +4,17 @@ namespace App\Events;
 
 use App\Models\Message;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class MessageSent implements ShouldBroadcast
+class MessageSent implements ShouldBroadcastNow
 {
     use Dispatchable, SerializesModels;
 
     public function __construct(
         public Message $message
     ) {
-        $this->message->loadMissing(
-            'sender:id,name,avatar'
-        );
     }
 
     public function broadcastOn(): array
@@ -36,36 +33,79 @@ class MessageSent implements ShouldBroadcast
 
     public function broadcastWith(): array
     {
+        $message = $this->message->load([
+            'sender:id,name,avatar',
+            'product:id,name,price',
+            'product.media',
+        ]);
+
         return [
             'message' => [
-                'id' => $this->message->id,
+                'id' => $message->id,
 
                 'conversation_id' =>
-                    $this->message->conversation_id,
+                    $message->conversation_id,
 
                 'sender_id' =>
-                    $this->message->sender_id,
+                    $message->sender_id,
 
-                // IMPORTANT: DB column = message
                 'message' =>
-                    $this->message->message,
+                    $message->message,
+
+                'product_id' =>
+                    $message->product_id,
 
                 'read_at' =>
-                    $this->message->read_at,
+                    $message->read_at,
 
                 'created_at' =>
-                    $this->message->created_at,
+                    $message->created_at,
 
-                'sender' => [
-                    'id' =>
-                        $this->message->sender->id,
+                'updated_at' =>
+                    $message->updated_at,
 
-                    'name' =>
-                        $this->message->sender->name,
+                'sender' => $message->sender
+                    ? [
+                        'id' => $message->sender->id,
+                        'name' => $message->sender->name,
+                        'avatar' => $message->sender->avatar,
+                    ]
+                    : null,
 
-                    'avatar' =>
-                        $this->message->sender->avatar,
-                ],
+                'product' => $message->product
+                    ? [
+                        'id' =>
+                            $message->product->id,
+
+                        'name' =>
+                            $message->product->name,
+
+                        'price' =>
+                            $message->product->price,
+
+                        'media' =>
+                            $message->product->media
+                                ->map(
+                                    function ($media) {
+                                        return [
+                                            'id' =>
+                                                $media->id,
+
+                                            'path' =>
+                                                $media->path,
+
+                                            'type' =>
+                                                $media->type,
+
+                                            'order' =>
+                                                $media->order,
+                                        ];
+                                    }
+                                )
+                                ->values()
+                                ->all(),
+                    ]
+                    : null,
             ],
         ];
     }
