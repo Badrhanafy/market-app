@@ -24,7 +24,7 @@ return new class extends Migration
                 ->constrained('products')
                 ->nullOnDelete();
 
-            $table->text('message');
+            $table->text('message')->nullable();
 
             $table->timestamp('read_at')->nullable();
 

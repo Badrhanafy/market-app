@@ -49,11 +49,46 @@ class MessageSent implements ShouldBroadcastNow
                 'sender_id' =>
                     $message->sender_id,
 
+                /*
+                |--------------------------------------------------------------------------
+                | Text
+                |--------------------------------------------------------------------------
+                */
+
                 'message' =>
                     $message->message,
 
+                /*
+                |--------------------------------------------------------------------------
+                | Audio
+                |--------------------------------------------------------------------------
+                */
+
+                'audio_path' => $message->audio_path
+                    ? '/storage/' . $message->audio_path
+                    : null,
+
+                'audio_url' => $message->audio_path
+                    ? url('storage/' . $message->audio_path)
+                    : null,
+
+                'audio_duration' =>
+                    $message->audio_duration,
+
+                /*
+                |--------------------------------------------------------------------------
+                | Product
+                |--------------------------------------------------------------------------
+                */
+
                 'product_id' =>
                     $message->product_id,
+
+                /*
+                |--------------------------------------------------------------------------
+                | Read
+                |--------------------------------------------------------------------------
+                */
 
                 'read_at' =>
                     $message->read_at,
@@ -64,6 +99,12 @@ class MessageSent implements ShouldBroadcastNow
                 'updated_at' =>
                     $message->updated_at,
 
+                /*
+                |--------------------------------------------------------------------------
+                | Sender
+                |--------------------------------------------------------------------------
+                */
+
                 'sender' => $message->sender
                     ? [
                         'id' => $message->sender->id,
@@ -71,6 +112,12 @@ class MessageSent implements ShouldBroadcastNow
                         'avatar' => $message->sender->avatar,
                     ]
                     : null,
+
+                /*
+                |--------------------------------------------------------------------------
+                | Product
+                |--------------------------------------------------------------------------
+                */
 
                 'product' => $message->product
                     ? [

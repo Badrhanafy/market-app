@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class CategoryController extends Controller
 {
@@ -31,24 +32,29 @@ class CategoryController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function store(Request $request)
-    {
-        $request->validate([
-            'name' => 'required|string|max:100|unique:categories,name',
-            'icon' => 'nullable|string'
-        ]);
+ public function store(Request $request)
+{
+    $validated = $request->validate([
+        'name' => 'required|string|max:100|unique:categories,name',
+        'icon' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+    ]);
 
-        $category = Category::create([
-            'name' => $request->name,
-            'icon' => $request->icon
-        ]);
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Category created successfully.',
-            'category' => $category
-        ], 201);
+    if ($request->hasFile('icon')) {
+        $validated['icon'] = $request->file('icon')
+            ->store('categories', 'public');
     }
+
+    $category = Category::create([
+        'name' => $validated['name'],
+        'icon' => $validated['icon'] ?? null,
+    ]);
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Category created successfully.',
+        'category' => $category
+    ], 201);
+}
 
     /*
     |--------------------------------------------------------------------------
@@ -58,6 +64,7 @@ class CategoryController extends Controller
 
     public function show(Category $category)
     {
+         $categorydata = Category::where("name",$category);
         return response()->json([
             'status' => true,
             'category' => $category
@@ -70,24 +77,41 @@ class CategoryController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function update(Request $request, Category $category)
-    {
-        $request->validate([
-            'name' => 'required|string|max:100|unique:categories,name,' . $category->id,
-            'icon' => 'nullable|string'
-        ]);
 
-        $category->update([
-            'name' => $request->name,
-            'icon' => $request->icon
-        ]);
+public function update(Request $request, Category $category)
+{
+    $validated = $request->validate([
+        'name' => 'required|string|max:100|unique:categories,name,' . $category->id,
+        'icon' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+    ]);
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Category updated successfully.',
-            'category' => $category
-        ]);
+    if ($request->hasFile('icon')) {
+
+        // Delete old image if it exists
+        if (
+            $category->icon &&
+            Storage::disk('public')->exists($category->icon)
+        ) {
+            Storage::disk('public')->delete($category->icon);
+        }
+
+        // Upload new image
+        $validated['icon'] = $request->file('icon')
+            ->store('categories', 'public');
     }
+
+    $category->update([
+        'name' => $validated['name'],
+        'icon' => $validated['icon'] ?? $category->icon,
+    ]);
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Category updated successfully.',
+        'category' => $category->fresh(),
+    ]);
+}
+
 
     /*
     |--------------------------------------------------------------------------
@@ -95,15 +119,27 @@ class CategoryController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function destroy(Category $category)
-    {
-        $category->delete();
-
+public function destroy(Category $category)
+{
+    if ($category->products()->exists()) {
         return response()->json([
-            'status' => true,
-            'message' => 'Category deleted successfully.'
-        ]);
+            'status' => false,
+            'message' => 'Cannot delete a category that contains products.',
+        ], 409);
     }
+
+    if ($category->icon &&
+        Storage::disk('public')->exists($category->icon)) {
+        Storage::disk('public')->delete($category->icon);
+    }
+
+    $category->delete();
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Category deleted successfully.',
+    ]);
+}
     public function ProductsBycategory($CategoryName){
         $products = Category::where("name",$CategoryName) ->with([
         'products.media',

@@ -7,6 +7,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
+use App\Models\UserReport;
 use App\Models\ProductLike;
 
 class User extends Authenticatable
@@ -16,6 +17,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'google_id',
         'phone',
         'password',
         'avatar',
@@ -28,16 +30,22 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
-
+   protected $appends = ['avatar_url'];
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_verified' => 'boolean',
+            'is_admin' => 'boolean',
         ];
     }
-
+public function getAvatarUrlAttribute()
+{
+    return $this->avatar
+        ? asset('storage/' . $this->avatar)
+        : null;
+}
     /*
     |--------------------------------------------------------------------------
     | Relationships
@@ -80,5 +88,30 @@ public function sentMessages()
         Message::class,
         'sender_id'
     );
+}
+
+public function submittedReports(): HasMany
+{
+    return $this->hasMany(UserReport::class, 'reporter_id');
+}
+
+public function receivedReports(): HasMany
+{
+    return $this->hasMany(UserReport::class, 'reported_user_id');
+}
+
+public function reviewedReports(): HasMany
+{
+    return $this->hasMany(UserReport::class, 'reviewed_by');
+}
+
+public function givenRatings(): HasMany
+{
+    return $this->hasMany(UserRating::class, 'rater_id');
+}
+
+public function receivedRatings(): HasMany
+{
+    return $this->hasMany(UserRating::class, 'rated_user_id');
 }
 }

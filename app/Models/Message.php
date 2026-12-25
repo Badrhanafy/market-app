@@ -13,9 +13,13 @@ class Message extends Model
         'message',
         'product_id',
         'read_at',
+         'audio_path',
+        'audio_duration',
     ];
 
     protected $casts = [
+        'read_at' => 'datetime',
+        'audio_duration' => 'integer',
         'read_at' => 'datetime',
     ];
 

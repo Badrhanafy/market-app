@@ -7,7 +7,9 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "google/apiclient": "*",
         "laravel/framework": "^12.0",
+        "laravel/reverb": "^1.15",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1"
     },
@@ -33,6 +35,13 @@
         }
     },
     "scripts": {
+        "serve": [
+        "@php -r \"require 'vendor/autoload.php'; $dotenv = Dotenv\\Dotenv::createImmutable(__DIR__); $dotenv->safeLoad(); passthru('php artisan serve --host=' . ($_ENV['APP_HOST'] ?? '127.0.0.1') . ' --port=' . ($_ENV['APP_PORT'] ?? '8000'));\""
+    ],
+    "reverb": [
+    "Composer\\Config::disableProcessTimeout",
+    "@php artisan reverb:start --host=0.0.0.0 --port=8080"
+],
         "setup": [
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",

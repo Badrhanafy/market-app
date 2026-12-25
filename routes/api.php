@@ -7,19 +7,49 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductMediaController;
 use App\Http\Controllers\ProductLikeController;
+use App\Http\Controllers\PublicProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Api\Conversation\ConversationController;
 use App\Http\Controllers\MessageController;
-
-
+use App\Http\Controllers\Api\UserRatingController;
+use App\Http\Controllers\UserReportController;
+use App\Http\Controllers\Api\SliderController;
+use App\Http\Controllers\Api\Admin\UserReportController as AdminUserReportController;
 /////////////////// Auth routes 
 Route::post('/register', [AuthController::class, 'register']);
-
+Route::post('/auth/google', [AuthController::class, 'googleLogin']);
 Route::post('/login', [AuthController::class, 'login']);
+// Admin User Reports
+Route::middleware(['auth:sanctum', 'admin'])
+    ->prefix('admin')
+    ->group(function () {
 
+        Route::get('/user-reports', [
+            AdminUserReportController::class,
+            'index'
+        ]);
+
+        Route::get('/user-reports/{userReport}', [
+            AdminUserReportController::class,
+            'show'
+        ]);
+
+        Route::patch('/user-reports/{userReport}', [
+            AdminUserReportController::class,
+            'update'
+        ]);
+    });
 Route::middleware('auth:sanctum')->group(function () {
+     Route::post('/user-reports', [
+        UserReportController::class,
+        'store'
+    ]);
+     Route::post('/users/{userId}/ratings', [
+        UserRatingController::class,
+        'store'
+    ]);
 
-    Route::get('/user', [AuthController::class, 'user']);
+ Route::get('/user', [AuthController::class, 'user']);
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
@@ -46,6 +76,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/categories', [CategoryController::class, 'store']);
 
     Route::put('/categories/{category}', [CategoryController::class, 'update']);
+   
 
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
 
@@ -109,10 +140,15 @@ Route::get('/products/nearby', [
         'conversations/{conversation}/messages',
         [MessageController::class, 'store']
     );
+     Route::post(
+        '/conversations/{conversation}/messages/read',
+        [MessageController::class, 'markAsRead']
+    );
+
 
 
 });
-
+   
 /////////////////////// Categories routes 
 
 Route::get('/categories', [CategoryController::class, 'index']);
@@ -143,6 +179,20 @@ Route::put("/UpdateProfile",[AuthController::class,'Update'])->middleware('auth:
 Route::get("/categories/{category}" , [CategoryController::class,'ProductsBycategory']);
 
 
+Route::get('/users/{user}/public-profile', [
+    PublicProfileController::class,
+    'show'
+]);
+ Route::get('/categories/{categoryName}', [CategoryController::class, 'show']);
 
 
+ Route::get('/sliders', [SliderController::class, 'index']);
+
+// Admin sliders
+Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
+    Route::get('/sliders', [SliderController::class, 'adminIndex']);
+    Route::post('/sliders', [SliderController::class, 'store']);
+    Route::post('/sliders/{slider}', [SliderController::class, 'update']);
+    Route::delete('/sliders/{slider}', [SliderController::class, 'destroy']);
+});
 
