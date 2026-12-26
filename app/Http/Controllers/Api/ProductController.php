@@ -8,10 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Product;
 use App\Models\ProductLike;
+use Illuminate\Support\Facades\Log;
 use App\Models\Category;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-
+use App\Services\ExpoPushService;
+use Throwable;
 class ProductController extends Controller
 {
     /*
@@ -396,92 +398,170 @@ public function show(Request $request, Product $product)
     */
 
 
-public function toggleLike(Request $request, Product $product)
-{
+
+public function toggleLike(
+    Request $request,
+    Product $product,
+    ExpoPushService $expoPushService
+) {
     $user = $request->user();
 
-    \Log::info('TOGGLE LIKE HIT', [
-        'user' => $user?->id,
-        'product' => $product->id,
-        'owner' => $product->user_id,
-    ]);
+    // Prevent unauthenticated or invalid requests
+    if (!$user) {
+        return response()->json([
+            'status' => false,
+            'message' => 'Unauthenticated.',
+        ], 401);
+    }
 
-    $result = DB::transaction(function () use ($product, $user) {
+    try {
+        /*
+        |--------------------------------------------------------------------------
+        | Toggle Like / Unlike
+        |--------------------------------------------------------------------------
+        */
 
-        $existing = ProductLike::where('user_id', $user->id)
-            ->where('product_id', $product->id)
-            ->first();
+        $result = DB::transaction(function () use ($product, $user) {
 
-        if ($existing) {
-            // Unlike
-            $existing->delete();
+            // Lock product row to serialize simultaneous like requests
+            $lockedProduct = Product::whereKey($product->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $existingLike = ProductLike::where('user_id', $user->id)
+                ->where('product_id', $lockedProduct->id)
+                ->first();
+
+            if ($existingLike) {
+                // Unlike
+                $existingLike->delete();
+
+                return [
+                    'liked' => false,
+                    'likes_count' => ProductLike::where(
+                        'product_id',
+                        $lockedProduct->id
+                    )->count(),
+                ];
+            }
+
+            // New Like
+            ProductLike::create([
+                'user_id' => $user->id,
+                'product_id' => $lockedProduct->id,
+            ]);
 
             return [
-                'liked' => false,
+                'liked' => true,
                 'likes_count' => ProductLike::where(
                     'product_id',
-                    $product->id
+                    $lockedProduct->id
                 )->count(),
             ];
+        }, 3);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Send Notifications Only For New Likes
+        |--------------------------------------------------------------------------
+        */
+
+        if ($result['liked'] && $product->user_id !== $user->id) {
+
+            $owner = $product->user;
+
+            if ($owner) {
+
+                // Database notification + Reverb broadcast
+                try {
+                    $owner->notify(
+                        new ProductLikedNotification(
+                            $user,
+                            $product
+                        )
+                    );
+
+                    Log::info('PRODUCT LIKE NOTIFICATION CREATED', [
+                        'owner_id' => $owner->id,
+                        'liker_id' => $user->id,
+                        'product_id' => $product->id,
+                    ]);
+
+                } catch (Throwable $e) {
+
+                    Log::error('PRODUCT LIKE NOTIFICATION FAILED', [
+                        'error' => $e->getMessage(),
+                        'owner_id' => $owner->id,
+                        'product_id' => $product->id,
+                    ]);
+                }
+
+                // Expo Push Notification
+                try {
+                    $pushResult = $expoPushService->sendToUser(
+                        $owner,
+                        [
+                            'title' => 'New Like ❤️',
+                            'body' => $user->name .
+                                ' liked your product: ' . $product->name,
+
+                            'data' => [
+                                'type' => 'product_liked',
+                                'product_id' => $product->id,
+                                'liker_id' => $user->id,
+                                'screen' => 'ProductDetails',
+                            ],
+                        ]
+                    );
+
+                    Log::info('PRODUCT LIKE PUSH RESULT', [
+                        'owner_id' => $owner->id,
+                        'product_id' => $product->id,
+                        'result' => $pushResult,
+                    ]);
+
+                } catch (Throwable $e) {
+
+                    Log::error('PRODUCT LIKE PUSH FAILED', [
+                        'error' => $e->getMessage(),
+                        'owner_id' => $owner->id,
+                        'product_id' => $product->id,
+                    ]);
+                }
+            }
         }
 
-      
-        ProductLike::create([
+        /*
+        |--------------------------------------------------------------------------
+        | Response
+        |--------------------------------------------------------------------------
+        */
+
+        return response()->json([
+            'status' => true,
+            'success' => true,
+            'liked' => $result['liked'],
+            'likes_count' => $result['likes_count'],
+            'message' => $result['liked']
+                ? 'Product liked successfully.'
+                : 'Product unliked successfully.',
+        ]);
+
+    } catch (Throwable $e) {
+
+        Log::error('TOGGLE LIKE ERROR', [
+            'error' => $e->getMessage(),
             'user_id' => $user->id,
             'product_id' => $product->id,
         ]);
 
-        $count = ProductLike::where(
-            'product_id',
-            $product->id
-        )->count();
-
-        return [
-            'liked' => true,
-            'likes_count' => $count,
-        ];
-    });
-
-  
-    if ($result['liked']) {
-
-        $owner = $product->user;
-
-        \Log::info('LIKE OWNER CHECK', [
-            'owner_id' => $owner?->id,
-            'liker_id' => $user->id,
-        ]);
-
-       
-        if ($owner && $owner->id !== $user->id) {
-
-            \Log::info('SENDING PRODUCT LIKE NOTIFICATION', [
-                'owner_id' => $owner->id,
-                'liker_id' => $user->id,
-                'product_id' => $product->id,
-            ]);
-
-            $owner->notify(
-                new ProductLikedNotification(
-                    $user,
-                    $product
-                )
-            );
-
-            \Log::info('PRODUCT LIKE NOTIFICATION DISPATCHED');
-        }
+        return response()->json([
+            'status' => false,
+            'message' => 'Unable to update product like.',
+        ], 500);
     }
-
-    return response()->json([
-        'status' => true,
-        'success' => true,
-        'liked' => $result['liked'],
-        'likes_count' => $result['likes_count'],
-        'message' => $result['liked']
-            ? 'Product liked'
-            : 'Product unliked',
-    ]);
 }
+
 
 
     public function likedProducts(Request $request)

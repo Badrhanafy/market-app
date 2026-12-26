@@ -114,4 +114,9 @@ public function receivedRatings(): HasMany
 {
     return $this->hasMany(UserRating::class, 'rated_user_id');
 }
+
+public function devices(): HasMany
+{
+    return $this->hasMany(UserDevice::class);
+}
 }

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\UserRatingController;
 use App\Http\Controllers\UserReportController;
 use App\Http\Controllers\Api\SliderController;
 use App\Http\Controllers\Api\Admin\UserReportController as AdminUserReportController;
+use App\Http\Controllers\Api\UserDeviceController;
 /////////////////// Auth routes 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/auth/google', [AuthController::class, 'googleLogin']);
@@ -40,6 +41,7 @@ Route::middleware(['auth:sanctum', 'admin'])
         ]);
     });
 Route::middleware('auth:sanctum')->group(function () {
+    
      Route::post('/user-reports', [
         UserReportController::class,
         'store'
@@ -145,7 +147,17 @@ Route::get('/products/nearby', [
         [MessageController::class, 'markAsRead']
     );
 
+/////////////  user device routes 
+// Push notification devices
+Route::post('/devices/register', [
+    UserDeviceController::class,
+    'register'
+]);
 
+Route::delete('/devices/unregister', [
+    UserDeviceController::class,
+    'unregister'
+]);
 
 });
    
